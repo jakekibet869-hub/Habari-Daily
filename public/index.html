@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habari Daily</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#f6f4ef;color:#1b1b1b}
+  main,header{max-width:960px;margin:auto;padding:16px}
+  header{border-bottom:4px solid #006b3f}
+  h1{margin:0}
+  #hero{background:#111;color:#fff;border-left:8px solid #bb0000;border-radius:8px;padding:24px;min-height:130px}
+  #hero a{color:#fff;font-size:1.5rem;font-weight:700}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  article{background:#fff;border-radius:8px;padding:14px}
+  article a{color:#006b3f;font-weight:600}
+  small{color:#777}
+</style>
+</head>
+<body>
+<header><h1>Habari Daily</h1><small id="updated">Loading…</small></header>
+<main>
+  <div id="hero" aria-live="polite"></div>
+  <div id="sections"></div>
+  <p><small>Headlines link to their original publishers. Summaries may be written by AI.</small></p>
+</main>
+<script>
+let all = [], n = 0;
+function el(tag, text){ const e = document.createElement(tag); if(text) e.textContent = text; return e; }
+function story(s, tag){
+  const box = el(tag), a = el('a', s.title);
+  a.href = /^https?:/.test(s.link) ? s.link : '#'; a.target = '_blank'; a.rel = 'noopener';
+  box.append(a); if(s.summary) box.append(el('p', s.summary));
+  return box;
+}
+function rotate(){
+  if(!all.length) return;
+  const s = all[n++ % all.length], h = document.getElementById('hero');
+  h.replaceChildren(el('div', s.section), story(s, 'div'));
+}
+async function load(){
+  try{
+    const data = await (await fetch('news.json?t=' + Date.now())).json();
+    const root = document.getElementById('sections'); root.replaceChildren(); all = [];
+    for(const [name, list] of Object.entries(data.sections)){
+      const grid = el('div'); grid.className = 'grid';
+      list.forEach(s => { grid.append(story(s, 'article')); all.push({...s, section: name}); });
+      root.append(el('h2', name), grid);
+    }
+    document.getElementById('updated').textContent =
+      'Updated ' + new Date(data.updated).toLocaleString('en-KE', {timeZone:'Africa/Nairobi'});
+    rotate();
+  }catch(e){ document.getElementById('updated').textContent = 'News not available yet.'; }
+}
+load(); setInterval(rotate, 8000); setInterval(load, 600000);
+</script>
+</body>
+</html>
