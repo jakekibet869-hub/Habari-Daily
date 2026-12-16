@@ -2,11 +2,16 @@
 import html, json, os, re, sys, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
+from itertools import zip_longest
 
 FEEDS = {
     "Kenya": ["https://news.google.com/rss?hl=en-KE&gl=KE&ceid=KE:en"],
     "World": ["https://feeds.bbci.co.uk/news/world/rss.xml",
               "https://feeds.bbci.co.uk/news/technology/rss.xml"],
+    "Sport": ["https://news.google.com/rss/search?q=Kenya+sport+when:2d&hl=en-KE&gl=KE&ceid=KE:en",
+              "https://feeds.bbci.co.uk/sport/rss.xml"],
+    "Entertainment": ["https://news.google.com/rss/search?q=Kenya+entertainment+when:2d&hl=en-KE&gl=KE&ceid=KE:en",
+                      "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"],
 }
 PER_SECTION = 12
 MODEL = "claude-haiku-5-5"
@@ -71,12 +76,14 @@ def ai_pick(section, items):
 def main():
     out = {"updated": datetime.now(timezone.utc).isoformat(), "sections": {}}
     for section, urls in FEEDS.items():
-        items = []
+        batches = []
         for url in urls:
             try:
-                items += parse(fetch(url))[:30]
+                batches.append(parse(fetch(url))[:30 // len(urls)])
             except Exception as e:
                 print(f"Skipped {url}: {e}", file=sys.stderr)
+        # alternate between sources so each one gets a turn
+        items = [x for row in zip_longest(*batches) for x in row if x]
         out["sections"][section] = [
             {"title": x["title"], "link": x["link"], "date": x["date"],
              "summary": x.get("summary", "")}
